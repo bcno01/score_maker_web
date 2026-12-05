@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>テスト: 譜面メーカー</title>
+<style>body{font:14px/1.7 sans-serif;margin:24px}.ng{color:#b00020}.ok{color:#176b2c}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<h1>テスト</h1>
+<p id="summary">実行中…</p>
+<ul id="results"></ul>
+<script type="module">
+import { loadSong } from "../src/loaders.js";
+import { buildMusicXml } from "../src/score.js";
+
+const results = [];
+const check = (name, ok, detail = "") => results.push({ name, ok, detail });
+
+// 最初に食い違う位置の前後を返す
+function difference(a, b) {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return `位置${i}: JS=${a.slice(i - 80, i + 80)} / Python=${b.slice(i - 80, i + 80)}`;
+}
+const stable = (value) => JSON.stringify(value, (_, v) =>
+  v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v);
+
+const golden = await (await fetch("fixtures/golden.json", { cache: "no-store" })).json();
+
+for (const [name, expected] of Object.entries(golden.files)) {
+  try {
+    const buffer = await (await fetch(`fixtures/${name}`, { cache: "no-store" })).arrayBuffer();
+    const actual = stable(await loadSong(buffer, name));
+    check(`読み込み ${name}`, actual === stable(expected), actual === stable(expected) ? "" : difference(actual, stable(expected)));
+  } catch (error) {
+    check(`読み込み ${name}`, false, String(error.cause ?? error));
+  }
+}
+
+golden.cases.forEach((c, i) => {
+  try {
+    const xml = buildMusicXml(c.song, c.settings);
+    if (xml !== c.xml) check(`譜面生成 ${i}`, false, difference(xml, c.xml));
+    else check(`譜面生成 ${i}`, true);
+  } catch (error) {
+    check(`譜面生成 ${i}`, false, String(error));
+  }
+});
+
+for (const [name, bytes] of [["bad.svp", "not json"], ["bad.mid", "xxxx"], ["a.txt", "x"], ["bad.vpr", "zip?"], ["bad.vsqx", "<a"]]) {
+  try {
+    await loadSong(new TextEncoder().encode(bytes).buffer, name);
+    check(`壊れた入力 ${name}`, false, "エラーにならない");
+  } catch (error) {
+    check(`壊れた入力 ${name}`, error.constructor.name === "LoadError", error.message);
+  }
+}
+
+const failed = results.filter((r) => !r.ok);
+document.getElementById("summary").textContent = `${results.length - failed.length} / ${results.length} 成功`;
+document.getElementById("summary").className = failed.length ? "ng" : "ok";
+for (const r of failed) {
+  const li = document.createElement("li");
+  li.className = "ng";
+  li.textContent = `${r.name}: ${r.detail}`;
+  document.getElementById("results").append(li);
+}
+document.title = failed.length ? `NG ${failed.length}` : "OK";
+</script>
+</body>
+</html>

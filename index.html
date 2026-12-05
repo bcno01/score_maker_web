@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>譜面メーカー</title>
+<meta name="description" content="MIDIや歌声合成のファイルから五線譜と歌詞メロ譜を作り、PDFで保存します">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d212c" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-state="empty">
+
+<header class="bar">
+  <p class="wordmark">譜面メーカー</p>
+  <p class="file-name" id="file-name"></p>
+  <button type="button" class="button quiet" id="install" hidden>アプリとして追加</button>
+  <div class="actions loaded-only">
+    <button type="button" class="button" data-action="open">開く</button>
+    <button type="button" class="button settings-toggle" id="settings-toggle" aria-expanded="false" aria-controls="settings">設定</button>
+    <button type="button" class="button primary" id="save" disabled>PDFで保存</button>
+  </div>
+</header>
+
+<main>
+  <section class="welcome" aria-labelledby="welcome-title">
+    <div class="staff" id="staff" aria-hidden="true">
+      <i></i><i></i><i></i><i></i><i></i>
+      <span class="drag-note" id="drag-note"></span>
+    </div>
+    <h1 id="welcome-title">曲のファイルから、楽譜を作る</h1>
+    <p><span class="mouse-only">ここへドラッグ＆ドロップするか、</span>ファイルを選んでください。</p>
+    <button type="button" class="button primary large" data-action="open">ファイルを選ぶ</button>
+    <p class="formats">MIDI、Synthesizer V（svp）、VOCALOID（vsqx、vpr）、UTAU（ust）、CeVIO（ccs）</p>
+    <p class="formats">ファイルはこの端末の中だけで処理し、どこにも送りません。</p>
+  </section>
+
+  <form class="settings loaded-only" id="settings" autocomplete="off">
+    <fieldset class="segmented" aria-label="譜面の種類">
+      <label><input type="radio" name="mode" value="melody" checked><span>メロディ譜</span></label>
+      <label><input type="radio" name="mode" value="full"><span>総譜</span></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>パート</legend>
+      <div class="tracks" id="tracks"></div>
+    </fieldset>
+
+    <label class="field"><span>曲名</span><input type="text" name="title"></label>
+    <label class="field"><span>作詞</span><input type="text" name="lyricist"></label>
+    <label class="field"><span>作曲</span><input type="text" name="composer"></label>
+
+    <fieldset class="field">
+      <legend>譜面の大きさ</legend>
+      <div class="segmented">
+        <label><input type="radio" name="size" value="小"><span>小</span></label>
+        <label><input type="radio" name="size" value="中" checked><span>中</span></label>
+        <label><input type="radio" name="size" value="大"><span>大</span></label>
+      </div>
+    </fieldset>
+
+    <label class="field"><span>文字の大きさ</span>
+      <select name="lyricSize">
+        <option value="70">70%</option><option value="80">80%</option><option value="90">90%</option>
+        <option value="100" selected>100%</option><option value="120">120%</option>
+        <option value="140">140%</option><option value="160">160%</option>
+      </select>
+    </label>
+
+    <details>
+      <summary>くわしい設定</summary>
+      <label class="field"><span>調号</span><select name="key"></select></label>
+      <label class="field"><span>拍子</span>
+        <select name="time">
+          <option value="">ファイルのまま</option>
+          <option>4/4</option><option>3/4</option><option>2/4</option><option>2/2</option>
+          <option>5/4</option><option>6/8</option><option>12/8</option>
+        </select>
+      </label>
+      <label class="field"><span>最小の音符</span>
+        <select name="grid">
+          <option value="8">8分音符</option>
+          <option value="16" selected>16分音符</option>
+          <option value="32">32分音符</option>
+        </select>
+      </label>
+      <label class="field"><span>音部記号</span>
+        <select name="clef">
+          <option value="auto">自動</option>
+          <option value="treble">ト音記号</option>
+          <option value="treble8">ト音記号（8va下）</option>
+          <option value="bass">ヘ音記号</option>
+        </select>
+      </label>
+      <label class="field"><span>伸ばす音</span>
+        <select name="melisma">
+          <option value="mark">「ー」を表示</option>
+          <option value="slur">スラーでつなぐ</option>
+        </select>
+      </label>
+      <label class="field"><span>用紙</span>
+        <select name="paper">
+          <option>A4 縦</option><option>A4 横</option><option>B5 縦</option><option>B4 縦</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="showLyrics" checked><span>歌詞を表示</span></label>
+      <label class="check"><input type="checkbox" name="triplets" checked><span>3連符を使う</span></label>
+      <label class="check"><input type="checkbox" name="showTempo" checked><span>テンポを表示</span></label>
+      <label class="check"><input type="checkbox" name="trimLeading" checked><span>曲頭の空白小節を省く</span></label>
+    </details>
+
+    <p class="hint">「PDFで保存」を押すと印刷画面が開きます。送信先で「PDFに保存」を選んでください。</p>
+  </form>
+
+  <section class="desk loaded-only" aria-label="譜面">
+    <p class="status" id="status" role="status"></p>
+    <div id="pages"></div>
+  </section>
+</main>
+
+<dialog id="error">
+  <p id="error-message"></p>
+  <form method="dialog"><button class="button primary">閉じる</button></form>
+</dialog>
+
+<div class="drop-veil" aria-hidden="true">ここで離すと開きます</div>
+<input type="file" id="file" hidden>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
