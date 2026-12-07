@@ -31,7 +31,7 @@ export const DEFAULT_SETTINGS = {
   melody: true,
   keyFifths: null,
   timeSig: null,
-  grid: 16,
+  grid: 0, // 0は自動
   triplets: true,
   clef: "auto",
   showLyrics: true,
@@ -76,6 +76,22 @@ function buildMeasures(timeSigs, end) {
     if (measures.length > MAX_MEASURES) throw new LoadError(`曲が長すぎます（${MAX_MEASURES}小節まで）。`);
   }
   return measures;
+}
+
+// 32分音符の位置にある音があり、ほかの音もほぼ譜面の位置どおり（打ち込みデータ）なら32、
+// そうでなければ16。手弾きのMIDIのようにずれた音が多いときに32にすると譜面が読みにくくなる。
+export function chooseGrid(times, triplets) {
+  const dist = (t, step) => Math.abs(t - Math.floor(t / step + 0.5) * step);
+  let odd32 = 0;
+  let off = 0;
+  for (const t of times) {
+    if (dist(t, 3) <= 0.25) {
+      if (dist(t, 6) > 0.25) odd32++;
+    } else if (!(triplets && dist(t, TRIPLET) <= 0.25)) {
+      off++;
+    }
+  }
+  return odd32 && off <= times.length * 0.1 ? 32 : 16;
 }
 
 // 拍ごとに「2分割系」と「3連系」の誤差を比べて丸め先を決める
@@ -407,6 +423,8 @@ function noteXml(piece, fifths, state, settings) {
     if (!i && event && settings.showLyrics && !piece.tieStop) {
       let lyric = event.lyric;
       if (lyric === "-") lyric = settings.melisma === "mark" ? "ー" : "";
+      // 歌声合成では「を」を「うぉ」と入力することが多いので、譜面では「を」に戻す
+      lyric = lyric.replaceAll("うぉ", "を");
       if (lyric) parts.push(`<lyric><syllabic>single</syllabic><text>${escapeXml(padLyric(lyric))}</text></lyric>`);
     }
     parts.push("</note>");
@@ -461,8 +479,9 @@ export function buildMusicXml(song, options) {
   const fifths = settings.keyFifths ?? song.keyFifths
     ?? estimateKey(partsNotes.filter((_, i) => !tracks[i].isDrum).flat());
 
+  const grid = settings.grid || chooseGrid(partsNotes.flat().flatMap((n) => [n[0], n[1]]), settings.triplets);
   const partsEvents = partsNotes.map((notes) => {
-    const quantizer = makeQuantizer(measures, notes.flatMap((n) => [n[0], n[1]]), settings.grid, settings.triplets);
+    const quantizer = makeQuantizer(measures, notes.flatMap((n) => [n[0], n[1]]), grid, settings.triplets);
     return makeEvents(notes, quantizer, settings.melody);
   });
   const lastEnd = partsEvents.reduce((acc, events) => events.reduce((a, e) => Math.max(a, e.end), acc), 0);

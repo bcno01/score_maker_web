@@ -121,19 +121,25 @@ def as_js_song(song):
 
 def random_case(trial):
     notes, tick = [], random.choice([0, 1000, 5000])
+    ppq = random.choice([96, 120, 480, 960])
+    snapped = trial % 3 == 0  # 打ち込みデータ（32分音符の位置にそろった音）
+    if snapped:
+        tick = 0
     for _ in range(random.randint(1, 50)):
-        length = random.randint(1, 2500)
+        length = random.randint(1, 16) * ppq // 8 if snapped else random.randint(1, 2500)
         notes.append(Note(max(0, tick - random.choice([0, 0, 100])), tick + length, random.randint(30, 100),
-                          random.choice(["あ", "-", "", "<&>"])))
-        tick += length + random.choice([0, 0, 13, 700, 9000])
+                          random.choice(["あ", "-", "", "<&>", "うぉ"])))
+        tick += length + random.choice([0, 0, ppq // 8, ppq] if snapped else [0, 0, 13, 700, 9000])
+    if snapped:
+        notes = [Note(n.start, n.end, n.pitch, n.lyric) for n in notes if n.start % (ppq // 8) == 0]
     song = Song(
-        "x", random.choice([96, 120, 480, 960]), [Track("a", notes), Track("b", notes[::2] or notes)],
+        "x", ppq, [Track("a", notes), Track("b", notes[::2] or notes)],
         time_sigs=[(0, *random.choice([(4, 4), (3, 4), (6, 8), (7, 8), (5, 16), (2, 2), (12, 8)]))],
         tempos=[(0, 90.5), (tick // 2, random.choice([91.0, 133.33, 180.0]))],
     ).finalize()
     settings = ScoreSettings(
         title="t<&>", composer=random.choice(["", "c"]), lyricist=random.choice(["", "l"]), track_indices=[0, 1],
-        melody=bool(trial % 2), grid=random.choice([8, 16, 32]), triplets=bool(trial % 3),
+        melody=bool(trial % 2), grid=random.choice([0, 0, 8, 16, 32]), triplets=bool(trial % 3),
         melisma=random.choice(["mark", "slur"]), clef=random.choice(["auto", "treble", "treble8", "bass"]),
         key_fifths=random.choice([None, -7, -3, 0, 4, 7]), trim_leading=bool(trial % 5),
     )
