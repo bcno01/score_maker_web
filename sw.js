@@ -34,8 +34,9 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-async function fromNetwork(request) {
-  const response = await fetch(request);
+// 本体はブラウザのHTTPキャッシュも使わず、必ずサーバーに更新を確かめる（直したのに古い版が動くのを防ぐ）
+async function fromNetwork(request, revalidate = false) {
+  const response = await fetch(request, revalidate ? { cache: "no-cache" } : {});
   if (response.ok) (await caches.open(CACHE)).put(request, response.clone());
   return response;
 }
@@ -46,6 +47,6 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     url.pathname.includes("/vendor/")
       ? caches.match(event.request).then((hit) => hit ?? fromNetwork(event.request))
-      : fromNetwork(event.request).catch(() => caches.match(event.request))
+      : fromNetwork(event.request, true).catch(() => caches.match(event.request))
   );
 });

@@ -67,6 +67,21 @@ def write_samples():
                        "mainRef": {"blickOffset": blick(PRE), "pitchOffset": 0, "isInstrumental": False}}]}
     (OUT / "a.svp").write_bytes(json.dumps(svp, ensure_ascii=False).encode("utf-8") + b"\0")
 
+    # グループの範囲で前の1音と後ろの3音が隠れているトラックと、ミュートしたグループ
+    group = {"uuid": "g-crop", "notes": [{"onset": blick(s), "duration": blick(d), "pitch": p, "lyrics": l}
+                                         for s, d, p, l in SEQ]}
+    muted = {"uuid": "g-mute", "notes": [{"onset": 0, "duration": blick(1), "pitch": 40, "lyrics": "x"}]}
+    svp_b = dict(svp, library=[group, muted], tracks=[{
+        "name": "範囲つき", "mainGroup": {"notes": []},
+        "mainRef": {"blickOffset": 0, "isInstrumental": False},
+        "groups": [
+            {"groupID": "g-crop", "blickOffset": blick(PRE), "pitchOffset": 0, "isInstrumental": False,
+             "blickAbsoluteBegin": blick(PRE + 0.5), "blickAbsoluteEnd": blick(PRE + 13)},
+            {"groupID": "g-mute", "blickOffset": 0, "pitchOffset": 0, "isInstrumental": False, "mute": True,
+             "blickAbsoluteBegin": 0, "blickAbsoluteEnd": -1},
+        ]}])
+    (OUT / "b.svp").write_bytes(json.dumps(svp_b, ensure_ascii=False).encode("utf-8"))
+
     notes = "".join(f"<note><t>{T(s)}</t><dur>{T(d)}</dur><n>{p}</n><y><![CDATA[{l}]]></y></note>"
                     for s, d, p, l in SEQ)
     (OUT / "a.vsqx").write_text(
@@ -150,7 +165,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     write_samples()
     files = {name: as_js_song(load_file(str(OUT / name)))
-             for name in ("a.mid", "a.svp", "a.vsqx", "a.vpr", "a.ust", "a.ccs")}
+             for name in ("a.mid", "a.svp", "b.svp", "a.vsqx", "a.vpr", "a.ust", "a.ccs")}
     random.seed(7)
     cases = []
     for trial in range(80):

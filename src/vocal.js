@@ -47,10 +47,18 @@ export function loadSvp(buffer, fileName) {
       if (group && !ref.isInstrumental) parts.push([group, ref]);
     }
     for (const [group, ref] of parts) {
+      if (ref.mute) continue;
       const offset = ref.blickOffset ?? 0;
+      // グループの表示範囲（blickAbsoluteBegin〜End）の外の音は、エディタ上で隠れていて歌われない
+      const begin = ref.blickAbsoluteBegin ?? 0;
+      const limit = ref.blickAbsoluteEnd ?? -1;
       for (const n of group.notes ?? []) {
-        const start = toTick(n.onset + offset);
-        const end = toTick(n.onset + n.duration + offset);
+        const onset = n.onset + offset;
+        let finish = n.onset + n.duration + offset;
+        if (onset < begin || (limit >= 0 && onset >= limit)) continue;
+        if (limit >= 0) finish = Math.min(finish, limit);
+        const start = toTick(onset);
+        const end = toTick(finish);
         addNote(track, start, end - start, n.pitch + (ref.pitchOffset ?? 0), n.lyrics);
       }
     }
