@@ -157,6 +157,7 @@ def random_case(trial):
         melody=bool(trial % 2), grid=random.choice([0, 0, 8, 16, 32]), triplets=bool(trial % 3),
         melisma=random.choice(["mark", "slur"]), clef=random.choice(["auto", "treble", "treble8", "bass"]),
         key_fifths=random.choice([None, -7, -3, 0, 4, 7]), trim_leading=bool(trial % 5),
+        measure_numbers=random.choice(["score", "file"]),
     )
     return song, settings
 

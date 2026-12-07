@@ -66,6 +66,7 @@ function currentSettings() {
     melisma: field("melisma").value,
     showTempo: field("showTempo").checked,
     trimLeading: field("trimLeading").checked,
+    measureNumbers: field("measureNumbers").value,
   };
 }
 

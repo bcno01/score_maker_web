@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS = {
   melisma: "mark",
   showTempo: true,
   trimLeading: true,
+  measureNumbers: "score", // score: 1から数える / file: 元のファイルと同じ（省いた小節も数える）
 };
 
 const div = (a, b) => Math.floor(a / b);
@@ -461,6 +462,7 @@ export function buildMusicXml(song, options) {
     partsNotes.reduce((acc, notes) => notes.reduce((a, n) => pick(a, n[column]), acc), initial);
   let measures = buildMeasures(timeSigs, extreme(Math.max, 1, 0));
 
+  let firstNumber = 1;
   if (settings.trimLeading) {
     const first = extreme(Math.min, 0, Infinity);
     const skipped = measures.filter((m) => m.end <= first + 3);
@@ -468,6 +470,7 @@ export function buildMusicXml(song, options) {
       const offset = skipped.at(-1).end;
       partsNotes = partsNotes.map((notes) => notes.map(([s, e, p, l]) => [Math.max(0, s - offset), e - offset, p, l]));
       measures = measures.slice(skipped.length).map((m) => makeMeasure(m.start - offset, m.length, m.num, m.den));
+      if (settings.measureNumbers === "file") firstNumber += skipped.length;
       const current = tempos.filter(([t]) => t <= offset).map(([, bpm]) => bpm);
       tempos = [
         ...(current.length ? [[0, current.at(-1)]] : []),
@@ -520,7 +523,7 @@ export function buildMusicXml(song, options) {
     let previousSig = "";
     let eventIndex = 0;
     measures.forEach((measure, number) => {
-      xml.push(`<measure number="${number + 1}">`);
+      xml.push(`<measure number="${number + firstNumber}">`);
       const attributes = [];
       if (number === 0) attributes.push(`<divisions>${Q}</divisions><key><fifths>${fifths}</fifths></key>`);
       const sig = `${measure.num}/${measure.den}`;

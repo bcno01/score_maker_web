@@ -113,6 +113,12 @@
       <label class="check"><input type="checkbox" name="triplets" checked><span>3連符を使う</span></label>
       <label class="check"><input type="checkbox" name="showTempo" checked><span>テンポを表示</span></label>
       <label class="check"><input type="checkbox" name="trimLeading" checked><span>曲頭の空白小節を省く</span></label>
+      <label class="field"><span>小節番号</span>
+        <select name="measureNumbers">
+          <option value="score" selected>1から数える</option>
+          <option value="file">元のファイルと同じ</option>
+        </select>
+      </label>
     </details>
 
     <p class="hint">「PDFで保存」を押すと印刷画面が開きます。送信先で「PDFに保存」を選んでください。</p>
